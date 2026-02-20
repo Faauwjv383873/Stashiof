@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stashio - Reports</title>
+    
+    <meta name="theme-color" content="#4F46E5">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --secondary: #ec4899;
+            --bg-color: #f3f4f6;
+            --white: #ffffff;
+            --text-dark: #1f2937;
+            --text-light: #6b7280;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --border-radius: 20px;
+            --shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            padding-bottom: 90px;
+            overflow-x: hidden;
+        }
+
+        /* Top Header Area */
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, #764ba2 100%);
+            padding: 25px 20px 40px 20px;
+            color: white;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            margin-bottom: -25px;
+            text-align: center;
+        }
+        .app-header h1 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: 1px; }
+
+        /* Summary Card (Balance & Dues) */
+        .summary-card {
+            background: var(--white);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            margin: 0 15px 20px 15px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .summary-title { font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 15px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .balance-box { text-align: center; padding-bottom: 15px; border-bottom: 1px solid #f3f4f6; margin-bottom: 15px; }
+        .balance-label { font-size: 12px; color: var(--text-light); font-weight: 600; }
+        .balance-amount { font-size: 24px; font-weight: 700; color: var(--text-dark); margin-top: 5px; }
+
+        .due-row { display: flex; gap: 15px; }
+        .due-box { flex: 1; padding: 12px; border-radius: 12px; text-align: center; }
+        .due-box.payable { background: #fef2f2; border: 1px solid #fee2e2; }
+        .due-box.receivable { background: #f0fdf4; border: 1px solid #dcfce3; }
+        .due-label { font-size: 11px; font-weight: 600; margin-bottom: 5px; }
+        .due-amount { font-size: 16px; font-weight: 700; }
+        
+        .text-red { color: var(--danger); }
+        .text-green { color: var(--success); }
+
+        /* Grid Menu for 12 Reports */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 0 15px 20px 15px;
+        }
+
+        .grid-item {
+            background: var(--white);
+            border-radius: 16px;
+            padding: 15px 10px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+            border: 1px solid #f1f5f9;
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+        }
+        .grid-item:active { transform: scale(0.95); background: #f8fafc; }
+
+        .icon-circle {
+            width: 45px; height: 45px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; font-size: 20px;
+        }
+
+        /* Specific Colors for Icons */
+        .bg-blue { background: #dbeafe; color: #2563eb; }
+        .bg-green { background: #dcfce3; color: #16a34a; }
+        .bg-purple { background: #f3e8ff; color: #9333ea; }
+        .bg-orange { background: #fef3c7; color: #d97706; }
+        .bg-red { background: #fee2e2; color: #dc2626; }
+        .bg-teal { background: #ccfbf1; color: #0d9488; }
+        .bg-pink { background: #fce7f3; color: #db2777; }
+        .bg-gray { background: #f3f4f6; color: #4b5563; }
+
+        .item-label { font-size: 11px; font-weight: 600; color: var(--text-dark); line-height: 1.3; }
+        
+        /* Data Badge (Shows Number) */
+        .data-badge {
+            margin-top: 5px; font-size: 10px; font-weight: 700; background: #f1f5f9; padding: 2px 8px; border-radius: 10px; color: var(--text-light);
+        }
+
+        /* === BOTTOM NAVIGATION BAR === */
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; width: 100%; height: 70px; background: var(--white);
+            display: flex; justify-content: space-around; align-items: center;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.05); border-top-left-radius: 25px; border-top-right-radius: 25px; z-index: 1000;
+        }
+        
+        .nav-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #9ca3af; flex: 1; height: 100%; position: relative; transition: 0.3s; text-decoration: none;
+        }
+        
+        .nav-item i { font-size: 20px; margin-bottom: 4px; transition: 0.3s; }
+        .nav-item span { font-size: 11px; font-weight: 600; transition: 0.3s; }
+        
+        .nav-item.active { color: var(--primary); }
+        .nav-item.active i { transform: translateY(-3px); }
+        .nav-item.active::after {
+            content: ''; position: absolute; top: 10px; right: 35%; width: 6px; height: 6px; background: var(--secondary); border-radius: 50%;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">
+        <h1>All Reports</h1>
+    </div>
+
+    <div class="summary-card">
+        <div class="summary-title"><i class="fas fa-chart-line"></i> Business Overview</div>
+        
+        <div class="balance-box">
+            <div class="balance-label">Total Balance (Today)</div>
+            <div class="balance-amount">৳ <span id="valTotalBalance">0.00</span></div>
+        </div>
+
+        <div class="due-row">
+            <div class="due-box payable">
+                <div class="due-label text-red">Supplier Payable</div>
+                <div class="due-amount text-red">৳ <span id="valPayable">0.00</span></div>
+            </div>
+            <div class="due-box receivable">
+                <div class="due-label text-green">Customer Due</div>
+                <div class="due-amount text-green">৳ <span id="valReceivable">0.00</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-container">
+        
+        <div class="grid-item" onclick="window.location.href='rep_sales.html'">
+            <div class="icon-circle bg-blue"><i class="fas fa-file-invoice-dollar"></i></div>
+            <div class="item-label">Sales Report</div>
+            <div class="data-badge" id="dataSales">Loading..</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_purchase.html'">
+            <div class="icon-circle bg-orange"><i class="fas fa-shopping-bag"></i></div>
+            <div class="item-label">Purchase Report</div>
+            <div class="data-badge" id="dataPurchase">Loading..</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='stock_book.html'">
+            <div class="icon-circle bg-purple"><i class="fas fa-boxes"></i></div>
+            <div class="item-label">Stock Report</div>
+            <div class="data-badge" id="dataStock">0 Items</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='product_list.html'">
+            <div class="icon-circle bg-teal"><i class="fas fa-box-open"></i></div>
+            <div class="item-label">Product Report</div>
+            <div class="data-badge" id="dataProducts">0 Active</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_customer.html'">
+            <div class="icon-circle bg-green"><i class="fas fa-user-tie"></i></div>
+            <div class="item-label">Top Customer</div>
+            <div class="data-badge">-</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_employee.html'">
+            <div class="icon-circle bg-pink"><i class="fas fa-id-badge"></i></div>
+            <div class="item-label">Top Employee</div>
+            <div class="data-badge">-</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_profit.html'">
+            <div class="icon-circle bg-blue"><i class="fas fa-balance-scale"></i></div>
+            <div class="item-label">Profit & Loss</div>
+            <div class="data-badge" id="dataProfit">৳ 0.00</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='expenses_book.html'">
+            <div class="icon-circle bg-red"><i class="fas fa-wallet"></i></div>
+            <div class="item-label">Expense Report</div>
+            <div class="data-badge" id="dataExpense">৳ 0.00</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_supplier.html'">
+            <div class="icon-circle bg-gray"><i class="fas fa-truck-loading"></i></div>
+            <div class="item-label">Supplier Report</div>
+            <div class="data-badge">-</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_income.html'">
+            <div class="icon-circle bg-green"><i class="fas fa-hand-holding-usd"></i></div>
+            <div class="item-label">Income Report</div>
+            <div class="data-badge" id="dataIncome">৳ 0.00</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_sales_return.html'">
+            <div class="icon-circle bg-orange"><i class="fas fa-undo-alt"></i></div>
+            <div class="item-label">Sales Return</div>
+            <div class="data-badge">0 Items</div>
+        </div>
+
+        <div class="grid-item" onclick="window.location.href='rep_purchase_return.html'">
+            <div class="icon-circle bg-purple"><i class="fas fa-reply-all"></i></div>
+            <div class="item-label">Purchase Return</div>
+            <div class="data-badge">0 Items</div>
+        </div>
+
+    </div>
+
+    <div class="bottom-nav">
+        <a href="home.html" class="nav-item">
+            <i class="fas fa-home"></i>
+            <span>Home</span>
+        </a>
+        
+        <a href="reports.html" class="nav-item active">
+            <i class="fas fa-chart-pie"></i>
+            <span>Reports</span>
+        </a>
+        
+        <a href="settings.html" class="nav-item">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+    </div>
+
+<script>
+    // --- Config ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyBeAEsuacInlrQx05C1uDtqL0DeFzRojMY",
+        authDomain: "stashio-6b332.firebaseapp.com",
+        projectId: "stashio-6b332",
+        storageBucket: "stashio-6b332.firebasestorage.app",
+        messagingSenderId: "210525763748",
+        appId: "1:210525763748:web:372466a48071cb53fc4e31"
+    };
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    
+    const activeShopId = localStorage.getItem('activeShopId');
+
+    window.onload = function() {
+        if (!activeShopId) {
+            window.location.href = "index.html";
+            return;
+        }
+        
+        // এখানে আপনার ডাটাবেস থেকে রিয়েল ডাটা ফেচ করার কোড বসবে।
+        // ডেমো হিসেবে আমি কিছু ডাটা ফেক لوڈ করে দেখাচ্ছি:
+        
+        setTimeout(() => {
+            document.getElementById('valTotalBalance').innerText = "12,450";
+            document.getElementById('valPayable').innerText = "3,200";
+            document.getElementById('valReceivable').innerText = "1,500";
+            
+            document.getElementById('dataSales').innerText = "৳ 5,400";
+            document.getElementById('dataPurchase').innerText = "৳ 2,100";
+            document.getElementById('dataStock').innerText = "142 Items";
+            document.getElementById('dataProducts').innerText = "85 Active";
+            document.getElementById('dataExpense').innerText = "৳ 350";
+            document.getElementById('dataProfit').innerText = "৳ 1,200";
+        }, 1000);
+    };
+</script>
+
+</body>
+</html>
